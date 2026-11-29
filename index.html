@@ -136,6 +136,8 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--teal);outl
 .chips button.on{background:var(--teal);border-color:var(--teal);color:#042f2e;font-weight:700}
 .seg{display:flex;gap:6px}
 .acts{display:flex;gap:8px;margin-top:12px;position:sticky;bottom:0;background:var(--card);padding:8px 0 2px;z-index:1}
+/* last button row covers the panel's bottom padding so list rows can't show underneath it */
+.panel>.acts:last-child{--pb:calc(18px + env(safe-area-inset-bottom));bottom:calc(-1 * var(--pb));margin-bottom:calc(-1 * var(--pb));padding-bottom:calc(2px + var(--pb))}
 .btn{flex:1;border:0;min-height:50px;border-radius:14px;font:inherit;font-weight:700;background:var(--card2);color:var(--ink)}
 .btn.pri{background:var(--teal);color:#042f2e}.btn.del{background:#3f1520;color:var(--bad)}
 .ib{border:0;background:var(--card2);color:var(--ink);border-radius:12px;min-height:44px;padding:0 14px;font:inherit;font-weight:600}
@@ -252,7 +254,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--teal);outl
   <div class="acts"><button class="btn" id="expBtn">Export CSV</button><button class="btn" id="impBtn">Import CSV</button></div>
   <input type="file" id="impFile" accept=".csv,text/csv" hidden>
   <p class="hint" id="dataMsg"></p>
-  <p class="hint" style="text-align:center;margin-top:24px">Version 3.5 · Nov 27, 2026</p>
+  <p class="hint" style="text-align:center;margin-top:24px">Version 3.6 · Nov 29, 2026</p>
 </div></div>
 
 <div class="sheet" id="cfSheet"><div class="panel">
