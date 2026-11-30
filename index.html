@@ -254,7 +254,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--teal);outl
   <div class="acts"><button class="btn" id="expBtn">Export CSV</button><button class="btn" id="impBtn">Import CSV</button></div>
   <input type="file" id="impFile" accept=".csv,text/csv" hidden>
   <p class="hint" id="dataMsg"></p>
-  <p class="hint" style="text-align:center;margin-top:24px">Version 3.6 · Nov 29, 2026</p>
+  <p class="hint" style="text-align:center;margin-top:24px">Version 3.7 · Nov 30, 2026</p>
 </div></div>
 
 <div class="sheet" id="cfSheet"><div class="panel">
@@ -448,7 +448,7 @@ cardMap={
   },
   recent(){
     const tx=live().sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts).slice(0,5);
-    return '<div class="card">'+head('Recent activity','hist')+(tx.length?tx.map(actRow).join(''):'<p class="empty">Nothing logged yet. Tap + to add your first expense.</p>')+'</div>';
+    return '<div class="card">'+head('Recent activity','hist')+(tx.length?tx.map(x=>actRow(x)).join(''):'<p class="empty">Nothing logged yet. Tap + to add your first expense.</p>')+'</div>';
   },
   fixed(){
     const f=ST().fixed||[];
@@ -736,7 +736,7 @@ $('txDel').onclick=()=>ask('Delete this entry?',()=>{const x=S.tx.find(t=>t.id==
 function drawHist(){
   const q=$('q').value.trim().toLowerCase();
   const tx=live().filter(x=>!q||[x.cat,x.note,goalName(x.cat),x.amt.toFixed(2),x.date].join(' ').toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts).slice(0,400);
-  $('hist').innerHTML=tx.length?tx.map(actRow).join(''):'<p class="empty">No matching entries.</p>';
+  $('hist').innerHTML=tx.length?tx.map(x=>actRow(x)).join(''):'<p class="empty">No matching entries.</p>';
 }
 function openHist(){$('q').value='';drawHist();openSheet('histSheet')}
 $('findBtn').onclick=()=>{openHist();setTimeout(()=>$('q').focus(),50)};
