@@ -52,6 +52,7 @@ main{max-width:560px;margin:0 auto;padding:0 14px}
 .hero .big{position:relative;z-index:5;will-change:transform;transform-origin:50% 50%;font-size:clamp(46px,15vw,64px);font-weight:800;color:var(--teal);letter-spacing:-.02em;line-height:1.05;white-space:nowrap;font-variant-numeric:tabular-nums}
 .hero.over small,.hero.over .big{color:var(--bad)}
 .hero .sub{color:var(--mute);font-size:14px;margin-top:4px}
+.hero .sub .mleft{display:block;font-size:17px;margin:4px 0 5px}.hero .sub .mleft b{color:var(--teal)}.hero .sub .mleft.short b{color:var(--bad)}
 .proj{position:relative;height:min(50vh,420px);flex:none;margin:0 -14px 14px;background:linear-gradient(transparent,rgba(var(--acc),.08))}
 .pscroll{position:absolute;inset:0;overflow-x:auto;overflow-y:hidden;overflow-y:clip;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
 .pscroll::-webkit-scrollbar{display:none}
@@ -521,8 +522,12 @@ function renderHero(){
   $('heroLbl').textContent=neg?'Over today’s budget':'Today’s Budget';
   setNum(money(C.left),neg);
   const back=neg?C.proj.find(p=>p.v>=0):null;
-  if(neg){$('heroSub').textContent=back?'Spend nothing and you\u2019re back above '+money(0)+' '+(back===C.proj[1]?'tomorrow':'on '+fmtD(back.d,{weekday:'short',month:'short',day:'numeric'})):'Spending nothing won\u2019t get you above '+money(0)+' before '+fmtD(addD(C.P.end,1),{month:'short',day:'numeric'})}
-  else $('heroSub').textContent=(C.debt?'Paying back '+money(C.debt)+' overspent last month · ':'Spent today '+money(C.spentToday)+' · ')+money(C.periodLeft)+' left until '+fmtD(C.P.end,{month:'short',day:'numeric'});
+  let sub;
+  if(neg){sub=back?'Spend nothing and you\u2019re back above '+money(0)+' '+(back===C.proj[1]?'tomorrow':'on '+fmtD(back.d,{weekday:'short',month:'short',day:'numeric'})):'Spending nothing won\u2019t get you above '+money(0)+' before '+fmtD(addD(C.P.end,1),{month:'short',day:'numeric'})}
+  else sub=C.debt?'Paying back '+money(C.debt)+' overspent last month':'Spent today '+money(C.spentToday);
+  /* what's really left for the whole budget month, shown even when today's number is red */
+  const dl=dayDiff(C.today,C.P.end),pl=Math.round(C.periodLeft*100)/100,till=fmtD(C.P.end,{month:'short',day:'numeric'});
+  $('heroSub').innerHTML='<span class="mleft'+(pl<0?' short':'')+'"><b>'+esc(money(Math.abs(pl)))+'</b> '+(pl<0?'short':'left')+' until '+esc(till)+(pl>0&&dl>0?' \u00b7 '+esc(money(pl/dl))+' a day':'')+'</span>'+esc(sub);
   const oldSc=$('pscroll'),keepX=oldSc?oldSc.scrollLeft:0;
   const pr=C.proj,H=$('proj').clientHeight||300,GAP=118,X0=Math.round(Math.min(innerWidth,560)*.16);
   /* zoomed scale: about 4 days fill the height; the view follows the line as you swipe */
