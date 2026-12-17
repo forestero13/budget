@@ -690,13 +690,15 @@ $('feed').onclick=e=>{
 
 /* ---------- entry sheet ---------- */
 let edit=null,kind='exp',cat=CATS[0];
-let spKind=null;
+let spKind=null,spRest=0;
+/* val: number of days, 'rest' = until the day before next payday, null = the default for this kind */
 function spOpts(val){
   const d=$('txDate').value||compute().t,rest=dayDiff(parse(d),periodFor(parse(d)).end)+1;
-  const o=kind==='inc'?[[rest,'Rest of the budget month ('+rest+' day'+(rest>1?'s':'')+')'],[1,'Just this day']]:[[1,'Just this day'],[7,'1 week'],[14,'2 weeks'],[30,'1 month'],[90,'3 months'],[180,'6 months'],[365,'1 year']];
+  const o=kind==='inc'?[[rest,'Rest of the budget month ('+rest+' day'+(rest>1?'s':'')+')'],[1,'Just this day']]:[[1,'Just this day'],...(rest>1?[[rest,'Until next payday ('+rest+' days)']]:[]),...[[7,'1 week'],[14,'2 weeks'],[30,'1 month'],[90,'3 months'],[180,'6 months'],[365,'1 year']].filter(x=>x[0]!==rest)];
+  spRest=rest;if(val==='rest')val=rest;
   if(val==null)val=o[0][0];if(!o.some(x=>x[0]==val))o.push([val,val+' days']);
   $('txSpread').innerHTML=o.map(([v,l])=>'<option value="'+v+'">'+esc(l)+'</option>').join('');$('txSpread').value=String(val);
-  $('spHint').textContent=kind==='inc'?'Extra money is added a little each day, so it doesn\u2019t all feel spendable at once.':'For big purchases: the cost is split evenly across days instead of hitting one day.';
+  $('spHint').textContent=kind==='inc'?'Extra money is added a little each day, so it doesn\u2019t all feel spendable at once.':'For big purchases: the cost is split evenly across days instead of hitting one day. \u201cUntil next payday\u201d keeps it all in this budget month.';
 }
 function chips(){
   const gl=goals();
@@ -719,7 +721,8 @@ function openTx(x){
 $('addBtn').onclick=()=>openTx();
 $('txCats').onclick=e=>{const b=e.target.closest('button');if(b){cat=b.dataset.c;chips()}};
 $('seg').onclick=e=>{const b=e.target.closest('button');if(b){kind=b.dataset.k;chips()}};
-$('txDate').addEventListener('change',()=>{if(kind==='inc'&&$('txSpread').selectedIndex===0)spOpts(null)});
+$('txDate').addEventListener('change',()=>{if(kind==='inc'){if($('txSpread').selectedIndex===0)spOpts(null)}
+  else if(kind==='exp'){const v=+$('txSpread').value||1;spOpts(v>1&&v===spRest?'rest':v)}});
 $('txCancel').onclick=()=>closeSheet('txSheet');
 function putTx(rec){S.tx=S.tx.filter(x=>x.id!==rec.id);S.tx.push(rec);save()}
 $('txSave').onclick=()=>{
