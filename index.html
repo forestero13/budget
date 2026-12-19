@@ -110,6 +110,10 @@ button.pt{font:inherit;font-size:12px;color:var(--mute);transition:opacity .12s}
 .sp{padding:8px 0;border-bottom:1px solid var(--line)}.sp:last-child{border-bottom:0}
 .sp .lr{padding:2px 0}.track{height:8px;background:var(--card2);border-radius:6px;overflow:hidden;margin-top:6px}.track i{display:block;height:100%;background:var(--exp)}
 .paycard b{display:block;font-size:16px}
+.pat-big{font-size:26px;font-weight:800;margin:2px 0 0}.pat-big small{font-size:14px;color:var(--mute);font-weight:500}
+.pat h3{font-size:13px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin:16px 0 4px}
+.pat .bars{height:110px}.pat .bars i.top{background:var(--teal)!important}
+.pat .cr{padding:6px 0}.pat .cr .lr{padding:0}.pat .cr .track{height:6px;margin-top:4px}
 .hab b{display:block;font-size:15px}.hab p{margin:2px 0 12px;color:var(--mute);font-size:14px;line-height:1.4}.hab:last-child p{margin-bottom:0}
 .empty{color:var(--mute);text-align:center;padding:14px 4px;font-size:15px}
 .cust{display:block;margin:6px auto 16px;border:0;background:var(--card2);color:#818cf8;font:inherit;font-weight:700;border-radius:999px;min-height:44px;padding:0 22px}
@@ -269,7 +273,7 @@ const KEY='dailyBudget.v1';
 const CATS=['Food','Groceries','Transport','Home','Fun','Shopping','Health','Gift','Bills','Other'];
 const INC_CATS=['Salary','Side income','Gift','Refund','Other'];
 const PAL=['#6366f1','#22c55e','#f59e0b','#06b6d4','#ec4899','#a855f7','#ef4444','#84cc16','#64748b','#f97316','#14b8a6'];
-const CARDS=[['daily','Daily log'],['habits','Habits & tips'],['recent','Recent activity'],['fixed','Fixed costs'],['goals','Savings goals'],['where','Where does it all go?'],['summary','Summary'],['spread','Spread-out expenses'],['checkin','Check-in'],['expTime','Expenses over time'],['incSrc','Income sources'],['incTime','Income over time']];
+const CARDS=[['daily','Daily log'],['habits','Habits & tips'],['patterns','Spending patterns'],['recent','Recent activity'],['fixed','Fixed costs'],['goals','Savings goals'],['where','Where does it all go?'],['summary','Summary'],['spread','Spread-out expenses'],['checkin','Check-in'],['expTime','Expenses over time'],['incSrc','Income sources'],['incTime','Income over time']];
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S)S={settings:null,tx:[]};
@@ -432,6 +436,40 @@ cardMap={
     if(win.length>=5&&lg/win.length<.6)out.push([1.5,'Log every day','You logged on '+lg+' of the last '+win.length+' days. The benefit of tracking comes from the awareness it builds, and that needs consistency.'])
     if(out.length<2)out.push([0,'Make card spending feel real','Paying by card feels cheaper than cash: in one study people bid over twice as much with a card. Logging each purchase right away brings some of that sting back.'])
     return '<div class="card">'+head('Habits & tips')+out.sort((a,b)=>b[0]-a[0]).slice(0,3).map(([_,h,b])=>'<div class="hab"><b>'+esc(h)+'</b><p>'+esc(b)+'</p></div>').join('')+'</div>';
+  },
+  patterns(){
+    /* day-to-day spending only (one-day expenses); runs of 5+ days with nothing logged count as not tracked */
+    const t=C.today,from=iso(addD(t,-90)),has=new Set(live().map(x=>x.date)),first=live().reduce((m,x)=>x.date<m?x.date:m,C.t);
+    const ex=live().filter(x=>x.type==='exp'&&(x.spread||1)<=1&&x.date>=from&&x.date<=C.t&&x.date>=first);
+    const days=[];let run=[];
+    for(let d=parse(first>from?first:from);d<=t;d=addD(d,1)){const k=iso(d);if(has.has(k)){if(run.length<5)days.push(...run);run=[];days.push(k)}else run.push(k)}
+    if(run.length<5)days.push(...run);
+    const n=days.length;
+    if(n<7||ex.length<5)return '<div class="card">'+head('Spending patterns')+'<p class="empty">Log for about a week to see your patterns.</p></div>';
+    const set=new Set(days),E=ex.filter(x=>set.has(x.date)),tot=E.reduce((a,x)=>a+x.amt,0),perDay=tot/n,perMo=perDay*C.P.days;
+    /* weekday averages */
+    const wd=[0,0,0,0,0,0,0],wn=[0,0,0,0,0,0,0];days.forEach(k=>wn[parse(k).getDay()]++);E.forEach(x=>wd[parse(x.date).getDay()]+=x.amt);
+    const order=[1,2,3,4,5,6,0],av=order.map(g=>wn[g]?wd[g]/wn[g]:0),mx=Math.max(...av,1),ti=av.indexOf(Math.max(...av));
+    const names=order.map(g=>fmtD(addD(t,(g-t.getDay()+7)%7),{weekday:'short'}));
+    const bars='<div class="bars">'+av.map((v,i)=>'<div><em>'+(v?esc(short(v)):'')+'</em><i class="'+(i===ti?'top':'')+'" style="height:'+(v/mx*100)+'%;background:var(--exp)"></i>'+esc(names[i].slice(0,2))+'</div>').join('')+'</div>';
+    const lo=av.map((v,i)=>[v,i]).filter(a=>a[0]>0).sort((a,b)=>a[0]-b[0])[0];
+    /* category pace */
+    const by={};E.forEach(x=>by[x.cat]=(by[x.cat]||0)+x.amt);
+    const cats=Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v],i)=>'<div class="cr"><div class="lr"><span>'+esc(k)+' <span class="mute">'+Math.round(v/tot*100)+'%</span></span><span>~'+esc(short(v/n*C.P.days))+'/mo</span></div><div class="track"><i style="width:'+(v/tot*100)+'%;background:'+PAL[i]+'"></i></div></div>').join('');
+    /* regulars: same note logged 2+ times */
+    const rg={};E.forEach(x=>{const k=(x.note||'').trim().toLowerCase();if(k.length>1){(rg[k]=rg[k]||{n:0,v:0,l:x.note.trim()});rg[k].n++;rg[k].v+=x.amt}});
+    const reg=Object.values(rg).filter(r=>r.n>=2).sort((a,b)=>b.v-a.v).slice(0,4).map(r=>'<div class="lr"><span>'+esc(r.l)+' <span class="mute">\u00d7'+r.n+'</span></span><span>'+esc(money(r.v))+'</span></div>').join('');
+    const nos=days.filter(k=>k!==C.t&&!E.some(x=>x.date===k)).length,big=E.filter(x=>x.amt>=50).reduce((a,x)=>a+x.amt,0);
+    return '<div class="card pat">'+head('Spending patterns')+
+      '<div class="pat-big">'+esc(money(perDay))+' <small>a day \u00b7 ~'+esc(short(perMo))+' a budget month</small></div>'+
+      '<p class="hint">Day-to-day spending over '+n+' tracked days. Fixed costs and spread-out buys not included.</p>'+
+      '<h3>By weekday (average)</h3>'+bars+
+      '<p class="hint">'+esc(names[ti])+' is your priciest day'+(lo&&lo[1]!==ti?', '+names[lo[1]]+' the cheapest':'')+'.</p>'+
+      '<h3>Where the pace goes</h3>'+cats+
+      (reg?'<h3>Your regulars</h3>'+reg:'')+
+      '<div class="lr tot"><span>No-spend days</span><span>'+nos+' of '+n+'</span></div>'+
+      (big?'<div class="lr"><span>Buys of '+esc(short(50))+'+</span><span>'+Math.round(big/tot*100)+'% of spending</span></div>':'')+
+    '</div>';
   },
   daily(){
     const sd=selDay||C.t,d=parse(sd),ws=addD(d,-d.getDay());
