@@ -110,6 +110,13 @@ button.pt{font:inherit;font-size:12px;color:var(--mute);transition:opacity .12s}
 .sp{padding:8px 0;border-bottom:1px solid var(--line)}.sp:last-child{border-bottom:0}
 .sp .lr{padding:2px 0}.track{height:8px;background:var(--card2);border-radius:6px;overflow:hidden;margin-top:6px}.track i{display:block;height:100%;background:var(--exp)}
 .paycard b{display:block;font-size:16px}
+.mind .arch{font-size:22px;font-weight:800;line-height:1.2;margin:2px 0 6px;color:var(--teal)}
+.mind .concl{font-size:15px;line-height:1.45;margin:0 0 6px}
+.mind .ins{border-top:1px solid var(--line);padding:12px 0 2px}
+.mind .ins b{display:block;font-size:15px;margin-bottom:4px}.mind .ins b i{font-style:normal;margin-right:6px}
+.mind .ins p{margin:0 0 6px;font-size:14px;line-height:1.45;color:var(--ink)}
+.mind .ins p.why{color:var(--mute)}.mind .ins p.try{color:var(--teal)}
+.mind .ins a{font-size:12px;color:var(--mute);text-decoration:underline}
 .pat-big{font-size:26px;font-weight:800;margin:2px 0 0}.pat-big small{font-size:14px;color:var(--mute);font-weight:500}
 .pat h3{font-size:13px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin:16px 0 4px}
 .pat .bars{height:110px}.pat .bars i.top{background:var(--teal)!important}
@@ -273,7 +280,7 @@ const KEY='dailyBudget.v1';
 const CATS=['Food','Groceries','Transport','Home','Fun','Shopping','Health','Gift','Bills','Other'];
 const INC_CATS=['Salary','Side income','Gift','Refund','Other'];
 const PAL=['#6366f1','#22c55e','#f59e0b','#06b6d4','#ec4899','#a855f7','#ef4444','#84cc16','#64748b','#f97316','#14b8a6'];
-const CARDS=[['daily','Daily log'],['habits','Habits & tips'],['patterns','Spending patterns'],['recent','Recent activity'],['fixed','Fixed costs'],['goals','Savings goals'],['where','Where does it all go?'],['summary','Summary'],['spread','Spread-out expenses'],['checkin','Check-in'],['expTime','Expenses over time'],['incSrc','Income sources'],['incTime','Income over time']];
+const CARDS=[['daily','Daily log'],['habits','Habits & tips'],['patterns','Spending patterns'],['mind','What your spending says'],['recent','Recent activity'],['fixed','Fixed costs'],['goals','Savings goals'],['where','Where does it all go?'],['summary','Summary'],['spread','Spread-out expenses'],['checkin','Check-in'],['expTime','Expenses over time'],['incSrc','Income sources'],['incTime','Income over time']];
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S)S={settings:null,tx:[]};
@@ -470,6 +477,52 @@ cardMap={
       '<div class="lr tot"><span>No-spend days</span><span>'+nos+' of '+n+'</span></div>'+
       (big?'<div class="lr"><span>Buys of '+esc(short(50))+'+</span><span>'+Math.round(big/tot*100)+'% of spending</span></div>':'')+
     '</div>';
+  },
+  mind(){
+    /* behavioral read of the user's own logs. Each insight fires only when the data shows it; each cites research. */
+    const t=C.today,from=iso(addD(t,-90)),has=new Set(live().map(x=>x.date)),first=live().reduce((m,x)=>x.date<m?x.date:m,C.t);
+    const days=[],gaps=[];let run=[];
+    for(let d=parse(first>from?first:from);d<=t;d=addD(d,1)){const k=iso(d);if(has.has(k)){if(run.length>=5)gaps.push(run);else days.push(...run);run=[];days.push(k)}else run.push(k)}
+    if(run.length<5)days.push(...run);
+    const set=new Set(days),E=live().filter(x=>x.type==='exp'&&(x.spread||1)<=1&&set.has(x.date)),n=days.length;
+    if(n<10||E.length<8)return '<div class="card mind">'+head('What your spending says')+'<p class="empty">Log for about 10 days and this card will read your spending habits.</p></div>';
+    const sum=a=>a.reduce((t,x)=>t+x.amt,0),tot=sum(E),perDay=tot/n,dayAmt={};E.forEach(x=>dayAmt[x.date]=(dayAmt[x.date]||0)+x.amt);
+    const by={};E.forEach(x=>by[x.cat]=(by[x.cat]||0)+x.amt);const topCat=Object.entries(by).sort((a,b)=>b[1]-a[1])[0],topSh=topCat[1]/tot;
+    const ins=[],tags=[];
+    const add=(w,ic,title,see,why,tr,src,url)=>ins.push({w,ic,title,see,why,tr,src,url});
+    /* 1. social spending: notes that mention people or occasions, plus gifts */
+    const SOC=/\b(cena|dinner|lunch|almuerzo|con (?:mi|mis|la|el|los|las)|with|fam|family|familia|friends?|amig[oa]s|party|fiesta|bday|hbday|cumple|birthday|boda|wedding|gift|regalo|date|drinks|pintas|beers?|cervezas?|navidad|christmas|bar)\b/i;
+    const disc=E.filter(x=>/^(food|fun|gift)$/i.test(x.cat)),dtot=sum(disc),soc=disc.filter(x=>/^gift$/i.test(x.cat)||SOC.test(x.note||'')),stot=sum(soc);
+    if(dtot>0&&stot/dtot>=.25&&soc.length>=3){tags.push('Social spender');
+      add(2,'\ud83e\udd1d','Your money follows people',Math.round(stot/dtot*100)+'% of your food, fun and gift spending ('+money(stot)+') went to dinners, parties, gifts and outings with others.','Spending on other people and shared experiences is reliably linked to more happiness than spending on yourself.','This is your best-value spending. Protect it, and trim the solo stuff instead.','Dunn, Aknin & Norton 2008, Science','https://www.gsb.stanford.edu/insights/spending-happiness')}
+    else if(dtot>0&&/^food$/i.test(topCat[0])&&topSh>=.4){tags.push('Convenience eater');
+      add(1.5,'\ud83c\udf71','Food is mostly solo',Math.round(topSh*100)+'% of your day-to-day money is food, and little of it looks shared.','Shared experiences tend to buy more happiness than solo ones, so solo convenience meals are often the easiest spending to cut without missing it.','Pick 2 days a week to bring food from home.','Van Boven & Gilovich 2003','https://cdn.vanderbilt.edu/vu-wp0/wp-content/uploads/sites/59/2011/05/06143905/to-do-or-to-have.pdf')}
+    /* 2. ostrich effect: a stretch of 5+ days with nothing logged */
+    const g=gaps.sort((a,b)=>b.length-a.length)[0];
+    if(g){const a=parse(g[0]),b=parse(g[g.length-1]),back=addD(b,1),pd=periodFor(back),onPay=Math.abs(dayDiff(pd.start,back))<=2&&iso(back)<=C.t;tags.push('Looks away on bad weeks');
+      add(3,'\ud83d\ude48','The quiet stretch','You logged nothing for '+g.length+' days ('+fmtD(a,{month:'short',day:'numeric'})+' \u2013 '+fmtD(b,{month:'short',day:'numeric'})+')'+(onPay?' and came back right when payday arrived':'')+'.','People check their finances less when they expect bad news, the \u201costrich effect\u201d. The weeks you stop looking are usually the ones that need it most.','When you notice you\u2019re avoiding the app, log one thing. Just one.','Karlsson, Loewenstein & Seppi 2009','https://www.cmu.edu/dietrich/news/news-stories/2015/ostrich-effect.html')}
+    /* 3. payday effect: first 3 days of each budget month vs the rest */
+    let pA=0,pN=0,rA=0,rN=0;days.forEach(k=>{const pd=periodFor(parse(k)),i=dayDiff(pd.start,parse(k)),v=dayAmt[k]||0;if(i<3){pA+=v;pN++}else{rA+=v;rN++}});
+    if(pN>=3&&rN>=5){const A=pA/pN,B=rA/rN;if(A>B*1.3&&A-B>5){tags.push('Payday splurger');
+      add(A/B,'\ud83d\udcb8','Payday spike','You spend '+money(A)+' a day in the first 3 days after payday vs '+money(B)+' the rest of the month.','Spending, especially eating out, jumps the day money arrives even when the paycheck is fully expected.','Make the 3 days after payday the most boring of the month.','Stephens 2003, American Economic Review','https://nber.org/papers/w9135')}}
+    /* 4. what-the-hell effect: spending the day after going over the daily budget */
+    if(C.allow>0){let oS=0,oN=0,uS=0,uN=0;days.forEach(k=>{const nx=iso(addD(parse(k),1));if(!set.has(nx)||nx>=C.t)return;const v=dayAmt[nx]||0;if((dayAmt[k]||0)>C.allow){oS+=v;oN++}else{uS+=v;uN++}});
+      if(oN>=4&&uN>=4){const A=oS/oN,B=uS/uN;
+        if(A>B*1.2&&A-B>4){tags.push('All-or-nothing');add(A/B+.5,'\ud83d\udd25','Blown day, blown week','After a day over budget you spend '+money(A)+' the next day, vs '+money(B)+' after a good day.','Once a limit is broken, people tend to abandon it entirely: the \u201cwhat-the-hell effect\u201d.','A red day is one red day. The next morning, aim for one cheap day, not a perfect week.','Cochran & Tesser 1996; Polivy & Herman','https://more.efpsa.org/rpblog/?p=1172')}
+        else if(A<B*.85){tags.push('Self-corrector');add(1.2,'\u21a9\ufe0f','You bounce back','After a day over budget you spend '+money(A)+' the next day, less than the '+money(B)+' after a good day.','Many people give up on a limit once it\u2019s broken. You do the opposite and course-correct, which is the habit that predicts reaching goals.','Keep doing it. A red day isn\u2019t a failure if tomorrow is lighter.','Cochran & Tesser 1996','https://more.efpsa.org/rpblog/?p=1172')}}}
+    /* 5. card spending (fallback when little else fires) */
+    if(ins.length<3){const big=E.filter(x=>x.amt>=50),bs=sum(big);
+      add(.5,'\ud83d\udcb3','Card money feels cheaper',(big.length?big.length+' buy'+(big.length>1?'s':'')+' of '+short(50)+'+ made up '+Math.round(bs/tot*100)+'% of your spending.':'Most of your buys are small.')+' All of it is on a card.','In an MIT auction, people paying by card bid over twice as much as people paying cash for the same tickets.','Before any buy over '+short(50)+', ask: would I hand over cash for this?','Prelec & Simester 2001','https://springeropen.altmetric.com/details/1261192')}
+    /* conclusion */
+    const half=Math.floor(days.length/2),h1=days.slice(0,half).reduce((t,k)=>t+(dayAmt[k]||0),0)/Math.max(1,half),h2=days.slice(half).reduce((t,k)=>t+(dayAmt[k]||0),0)/Math.max(1,days.length-half);
+    const trend=h2>h1*1.15?'and it\u2019s been climbing lately':h2<h1*.85?'and it\u2019s been coming down lately':'and that has held steady';
+    const risk=ins.filter(i=>/ostrich|what-the|payday|Payday/i.test(i.why+i.title)).sort((a,b)=>b.w-a.w)[0];
+    const riskTxt=risk?(/quiet/i.test(risk.title)?'Your biggest risk isn\u2019t daily spending, it\u2019s the stretches when you stop looking.':/Payday/.test(risk.title)?'Your biggest risk is the first days after payday.':'Your biggest risk is what happens after a bad day.'):'No risky pattern stands out yet.';
+    const concl='You spend about '+money(perDay)+' a day, '+trend+'. '+topCat[0]+' takes '+Math.round(topSh*100)+'% of it. '+riskTxt;
+    const arch=tags.length?tags.slice(0,2).join(' \u00b7 '):'Still reading you';
+    return '<div class="card mind">'+head('What your spending says')+'<div class="arch">'+esc(arch)+'</div><p class="concl">'+esc(concl)+'</p>'+
+      ins.sort((a,b)=>b.w-a.w).slice(0,4).map(i=>'<div class="ins"><b><i>'+i.ic+'</i>'+esc(i.title)+'</b><p>'+esc(i.see)+'</p><p class="why">'+esc(i.why)+'</p><p class="try">Try: '+esc(i.tr)+'</p><a href="'+esc(i.url)+'" target="_blank" rel="noopener">'+esc(i.src)+'</a></div>').join('')+
+      '<p class="hint">Patterns from '+n+' tracked days of your logs. Not a diagnosis; it gets sharper the more you log.</p></div>';
   },
   daily(){
     const sd=selDay||C.t,d=parse(sd),ws=addD(d,-d.getDay());
