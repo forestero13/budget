@@ -117,6 +117,7 @@ button.pt{font:inherit;font-size:12px;color:var(--mute);transition:opacity .12s}
 .mind .ins p{margin:0 0 6px;font-size:14px;line-height:1.45;color:var(--ink)}
 .mind .ins p.why{color:var(--mute)}.mind .ins p.try{color:var(--teal)}
 .mind .ins a{font-size:12px;color:var(--mute);text-decoration:underline}
+.btn.nsd{width:100%;margin-top:12px}.btn.nsd.on{box-shadow:inset 0 0 0 1.5px var(--teal);color:var(--teal)}
 .pat-big{font-size:26px;font-weight:800;margin:2px 0 0}.pat-big small{font-size:14px;color:var(--mute);font-weight:500}
 .pat h3{font-size:13px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin:16px 0 4px}
 .pat .bars{height:110px}.pat .bars i.top{background:var(--teal)!important}
@@ -320,6 +321,9 @@ const dayDiff=(a,b)=>Math.round((b-a)/864e5);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const ST=()=>S.settings||{inc:0,sav:0,pay:1,cur:'$',fixed:[],goals:[],cards:null,track:''};
 const goals=()=>ST().goals||[];
+/* days marked 'spent nothing' count as tracked days with $0 spent */
+const noSpend=()=>new Set(ST().nospend||[]);
+const logged=()=>{const h=noSpend();live().forEach(x=>h.add(x.date));return h};
 const goalName=id=>(goals().find(g=>g.id===id)||{}).name||'Savings';
 const isJar=x=>(x.type==='sav'&&x.cat==='jar')||(x.type==='inc'&&x.cat==='__jar');
 /* jar = every saving entry (jar + goal deposits) minus withdrawals, plus this month's savings plan */
@@ -439,14 +443,14 @@ cardMap={
       if(best)out.push([best[1],best[0]+' is up',best[0]+': '+money(c[best[0]])+' so far this month vs '+money(p[best[0]]||0)+' by this point last month.'])}
     const d14=last(14).filter(k=>k>=C.ts);let ob=0;d14.forEach(k=>{if(outIn(k,k)>C.allow)ob++});
     if(d14.length>=5&&ob/d14.length>=.5)out.push([1+ob/d14.length,'Over budget most days',ob+' of the last '+d14.length+' days went over your daily budget. One planned no-spend day a week resets the pattern.'])
-    const tracked=new Set(live().map(x=>x.date)),win=last(14).filter(k=>k>=first),lg=win.filter(k=>tracked.has(k)).length;
+    const tracked=logged(),win=last(14).filter(k=>k>=first),lg=win.filter(k=>tracked.has(k)).length;
     if(win.length>=5&&lg/win.length<.6)out.push([1.5,'Log every day','You logged on '+lg+' of the last '+win.length+' days. The benefit of tracking comes from the awareness it builds, and that needs consistency.'])
     if(out.length<2)out.push([0,'Make card spending feel real','Paying by card feels cheaper than cash: in one study people bid over twice as much with a card. Logging each purchase right away brings some of that sting back.'])
     return '<div class="card">'+head('Habits & tips')+out.sort((a,b)=>b[0]-a[0]).slice(0,3).map(([_,h,b])=>'<div class="hab"><b>'+esc(h)+'</b><p>'+esc(b)+'</p></div>').join('')+'</div>';
   },
   patterns(){
     /* day-to-day spending only (one-day expenses); runs of 5+ days with nothing logged count as not tracked */
-    const t=C.today,from=iso(addD(t,-90)),has=new Set(live().map(x=>x.date)),first=live().reduce((m,x)=>x.date<m?x.date:m,C.t);
+    const t=C.today,from=iso(addD(t,-90)),has=logged(),first=live().reduce((m,x)=>x.date<m?x.date:m,C.t);
     const ex=live().filter(x=>x.type==='exp'&&(x.spread||1)<=1&&x.date>=from&&x.date<=C.t&&x.date>=first);
     const days=[];let run=[];
     for(let d=parse(first>from?first:from);d<=t;d=addD(d,1)){const k=iso(d);if(has.has(k)){if(run.length<5)days.push(...run);run=[];days.push(k)}else run.push(k)}
@@ -480,7 +484,7 @@ cardMap={
   },
   mind(){
     /* behavioral read of the user's own logs. Each insight fires only when the data shows it; each cites research. */
-    const t=C.today,from=iso(addD(t,-90)),has=new Set(live().map(x=>x.date)),first=live().reduce((m,x)=>x.date<m?x.date:m,C.t);
+    const t=C.today,from=iso(addD(t,-90)),has=logged(),first=live().reduce((m,x)=>x.date<m?x.date:m,C.t);
     const days=[],gaps=[];let run=[];
     for(let d=parse(first>from?first:from);d<=t;d=addD(d,1)){const k=iso(d);if(has.has(k)){if(run.length>=5)gaps.push(run);else days.push(...run);run=[];days.push(k)}else run.push(k)}
     if(run.length<5)days.push(...run);
@@ -536,7 +540,8 @@ cardMap={
       '<div class="lr"><span>Spent</span><span>-'+esc(money(sp))+'</span></div>'+
       (pb?'<div class="lr"><span>Paying back overspending</span><span class="neg">-'+esc(money(pb))+'</span></div>':'')+
       (gs?'<div class="lr"><span>Added to goals</span><span>-'+esc(money(gs))+'</span></div>':'')+
-      '<div class="lr tot"><span>Net for this day</span><span class="'+(net<0?'neg':'')+'">'+esc(money(net))+'</span></div></div>';
+      '<div class="lr tot"><span>Net for this day</span><span class="'+(net<0?'neg':'')+'">'+esc(money(net))+'</span></div>'+
+      (sd<=C.t&&!live().some(x=>x.date===sd&&x.type==='exp')?(noSpend().has(sd)?'<button class="btn nsd on" data-nospend="'+sd+'">\u2713 No-spend day \u00b7 tap to undo</button>':'<button class="btn nsd" data-nospend="'+sd+'">I spent nothing '+(sd===C.t?'today':'this day')+'</button>'):'')+'</div>';
   },
   recent(){
     const tx=live().sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts).slice(0,5);
@@ -574,7 +579,7 @@ cardMap={
   },
   checkin(){
     const W=18,end=addD(C.today,6-C.today.getDay()),start=addD(end,-(W*7-1)),cnt={};
-    live().forEach(x=>{cnt[x.date]=(cnt[x.date]||0)+1});
+    live().forEach(x=>{cnt[x.date]=(cnt[x.date]||0)+1});noSpend().forEach(k=>{cnt[k]=cnt[k]||1});
     let cells='';for(let i=0;i<W*7;i++){const k=iso(addD(start,i)),n=cnt[k]||0;cells+='<i class="'+(k>C.t?'fut':n>=4?'l3':n>=2?'l2':n?'l1':'')+'" title="'+k+'"></i>'}
     let streak=0,d=cnt[C.t]?C.today:addD(C.today,-1);while(cnt[iso(d)]){streak++;d=addD(d,-1)}
     const month=Object.keys(cnt).filter(k=>k>=C.P.s&&k<=C.t).length,el=dayDiff(C.P.start,C.today)+1;
@@ -773,7 +778,8 @@ $('jSave').onclick=()=>{
   closeSheet('jarSheet');render();sync();
 };
 $('jDel').onclick=()=>ask('Delete this entry?',()=>{const x=S.tx.find(t=>t.id===jEdit.id);if(x)delTx(x);save();closeSheet('jarSheet');render();sync()});
-$('feed').addEventListener('click',e=>{const b=e.target.closest('[data-pay]');if(!b)return;e.stopPropagation();
+$('feed').addEventListener('click',e=>{const n=e.target.closest('[data-nospend]');if(n){e.stopPropagation();ensureSettings();const k=n.dataset.nospend,l=new Set(S.settings.nospend||[]);l.has(k)?l.delete(k):l.add(k);S.settings.nospend=[...l].sort().slice(-400);touchSettings();render();sync();return}
+  const b=e.target.closest('[data-pay]');if(!b)return;e.stopPropagation();
   if(b.dataset.pay==='yes'){markPayday(C.t);render();sync()}else{try{localStorage.setItem('payNo',C.t)}catch(x){}render()}},true);
 $('feed').onclick=e=>{
   const b=e.target.closest('[data-day],[data-act],[data-goal],[data-id]');if(!b)return;
@@ -820,7 +826,7 @@ $('seg').onclick=e=>{const b=e.target.closest('button');if(b){kind=b.dataset.k;c
 $('txDate').addEventListener('change',()=>{if(kind==='inc'){if($('txSpread').selectedIndex===0)spOpts(null)}
   else if(kind==='exp'){const v=+$('txSpread').value||1;spOpts(v>1&&v===spRest?'rest':v)}});
 $('txCancel').onclick=()=>closeSheet('txSheet');
-function putTx(rec){S.tx=S.tx.filter(x=>x.id!==rec.id);S.tx.push(rec);save()}
+function putTx(rec){if(rec.type==='exp'&&S.settings&&(S.settings.nospend||[]).includes(rec.date)){S.settings.nospend=S.settings.nospend.filter(d=>d!==rec.date);touchSettings()}S.tx=S.tx.filter(x=>x.id!==rec.id);S.tx.push(rec);save()}
 $('txSave').onclick=()=>{
   const amt=Math.round(num($('txAmt').value)*100)/100;
   if(amt<=0)return bad($('txAmt'),'Enter an amount above 0.');
